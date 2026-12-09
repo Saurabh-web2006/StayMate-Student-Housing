@@ -86,13 +86,17 @@ function hexToBytes(value) {
   return Uint8Array.from(value.match(/.{2}/g), (byte) => Number.parseInt(byte, 16));
 }
 
-async function requestAccountApi(endpoint, method, body) {
+const MESSAGES_API_URL = ACCOUNT_API_URL.replace(/\/accounts\/?$/, "") + "/messages";
+
+async function requestJson(url, method = "GET", body) {
   let response;
   try {
-    response = await fetch(`${ACCOUNT_API_URL}/${endpoint}`, {
+    response = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
     });
   } catch (error) {
     const unavailableError = new Error("The local account file service is unavailable. Start StayMate with npm run dev and try again.");
@@ -114,6 +118,10 @@ async function requestAccountApi(endpoint, method, body) {
     throw apiError;
   }
   return result;
+}
+
+function requestAccountApi(endpoint, method, body) {
+  return requestJson(ACCOUNT_API_URL + "/" + endpoint, method, body);
 }
 
 function saveAccounts(storageKey, accounts) {
@@ -292,71 +300,39 @@ export async function updateStudentAccountProfile(identifier, profile) {
 }
 
 export async function getStudentRoommateProfiles() {
-  let response;
-  try {
-    response = await fetch(`${ACCOUNT_API_URL}/roommates`);
-  } catch (error) {
-    throw new Error("Could not connect to the roommate directory.", { cause: error });
-  }
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    throw new Error("The roommate directory returned an unreadable response.", { cause: error });
-  }
-  if (!response.ok) throw new Error(result.error || "Could not load roommate profiles.");
-  return Array.isArray(result.profiles) ? result.profiles : [];
+  const { profiles } = await requestAccountApi("roommates");
+  return Array.isArray(profiles) ? profiles : [];
 }
 
 export async function getMessagingContacts() {
-  const response = await fetch(`${ACCOUNT_API_URL}/contacts`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not load message contacts.");
-  return Array.isArray(result.contacts) ? result.contacts : [];
+  const { contacts } = await requestAccountApi("contacts");
+  return Array.isArray(contacts) ? contacts : [];
 }
 
 export async function getOwnerContactProfile(identifier) {
   const query = new URLSearchParams({ identifier: String(identifier || "") });
-  const response = await fetch(`${ACCOUNT_API_URL}/owner?${query}`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not find this property owner.");
-  return result.profile;
+  const { profile } = await requestAccountApi("owner?" + query);
+  return profile;
 }
 
 export async function getAccountId(role, identifier) {
   const query = new URLSearchParams({ role, identifier });
-  const response = await fetch(`${ACCOUNT_API_URL}/id?${query}`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not identify this account.");
-  return result.accountId;
+  const { accountId } = await requestAccountApi("id?" + query);
+  return accountId;
 }
 
 export async function getStudentProfileByIdentifier(identifier) {
   const query = new URLSearchParams({ identifier });
-  const response = await fetch(`${ACCOUNT_API_URL}/student-profile?${query}`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not load the student profile.");
-  return result.profile;
-}
-
-function getMessagesApiUrl() {
-  return `${ACCOUNT_API_URL.replace(/\/accounts$/, "")}/messages`;
+  const { profile } = await requestAccountApi("student-profile?" + query);
+  return profile;
 }
 
 export async function getStudentMessages(accountId) {
-  const response = await fetch(`${getMessagesApiUrl()}?accountId=${encodeURIComponent(accountId)}`);
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not load messages.");
-  return Array.isArray(result.messages) ? result.messages : [];
+  const query = new URLSearchParams({ accountId });
+  const { messages } = await requestJson(MESSAGES_API_URL + "?" + query);
+  return Array.isArray(messages) ? messages : [];
 }
 
-export async function sendStudentMessage(senderId, recipientId, text) {
-  const response = await fetch(getMessagesApiUrl(), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ senderId, recipientId, text }),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Could not send this message.");
-  return result;
+export function sendStudentMessage(senderId, recipientId, text) {
+  return requestJson(MESSAGES_API_URL, "POST", { senderId, recipientId, text });
 }

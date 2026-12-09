@@ -42,10 +42,10 @@ export default function EditProperty({ ownerId }) {
     );
   }
 
-  return <EditPropertyForm key={`${id}:${property.id}`} property={property} ownerId={ownerId} updateProperty={updateProperty} />;
+  return <EditPropertyForm key={`${id}:${property.id}`} property={property} updateProperty={updateProperty} />;
 }
 
-function EditPropertyForm({ property, ownerId, updateProperty }) {
+function EditPropertyForm({ property, updateProperty }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -58,7 +58,7 @@ function EditPropertyForm({ property, ownerId, updateProperty }) {
     price: property.price ?? "",
     rating: property.rating ?? 0,
     reviews: property.reviews ?? 0,
-    status: property.status || "Available",
+    status: property.status === "Unavailable" ? "Unavailable" : "Available",
     amenities: Array.isArray(property.amenities) ? property.amenities.join(", ") : property.amenities || "",
     description: property.description || "",
     image: property.image || "",
@@ -69,14 +69,7 @@ function EditPropertyForm({ property, ownerId, updateProperty }) {
     setSaving(true);
     setError("");
     try {
-      await updateProperty(id, {
-        ...formValues,
-        ownerId,
-        price: Number(formValues.price),
-        rating: Number(formValues.rating || 0),
-        reviews: Number(formValues.reviews || 0),
-        amenities: formValues.amenities.split(",").map((item) => item.trim()).filter(Boolean),
-      });
+      await updateProperty(id, formValues);
       navigate("/owner/properties");
     } catch (submitError) {
       setError(submitError.message || "Unable to update property.");

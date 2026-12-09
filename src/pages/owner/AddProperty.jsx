@@ -30,14 +30,7 @@ export default function AddProperty({ ownerId }) {
     setSaving(true);
     setError("");
     try {
-      await addProperty({
-        ...values,
-        ownerId,
-        price: Number(values.price),
-        rating: Number(values.rating || 0),
-        reviews: Number(values.reviews || 0),
-        amenities: values.amenities.split(",").map((item) => item.trim()).filter(Boolean),
-      });
+      await addProperty({ ...values, ownerId });
       navigate("/owner/properties");
     } catch (submitError) {
       setError(submitError.message || "Unable to save property. Check the API.");

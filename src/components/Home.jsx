@@ -1,5 +1,5 @@
 import "./Home.css";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import PGDetails from "./PGDetails";
 import Sidebar from "./Sidebar";
 import { usePersistentState } from "../utils/usePersistentState";
@@ -52,15 +52,12 @@ function Home({
     return Math.min(base, 98);
   }, [matcherPrefs]);
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good Morning";
-    if (hour < 17) return "Good Afternoon";
-    return "Good Evening";
-  }, []);
+  const [hour] = useState(() => new Date().getHours());
+  let greeting = "Good Evening";
+  if (hour < 12) greeting = "Good Morning";
+  else if (hour < 17) greeting = "Good Afternoon";
 
-  const pgData = listings;;
-
+  const pgData = listings;
 
   const handleSearchSubmit = (e) => {
     e?.preventDefault();

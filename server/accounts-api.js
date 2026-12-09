@@ -1,8 +1,9 @@
-import { randomBytes, pbkdf2Sync, timingSafeEqual } from "node:crypto";
+import { randomBytes, pbkdf2, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_FILE = process.env.STAYMATE_ACCOUNT_DATA_FILE || resolve(ROOT, "data", "accounts.json");
@@ -11,6 +12,7 @@ const HOST = "127.0.0.1";
 const ACCOUNT_ROLES = new Set(["student", "owner"]);
 const PBKDF2_ITERATIONS = 150000;
 const MAX_REQUEST_BYTES = 65536;
+const deriveKey = promisify(pbkdf2);
 let databaseQueue = Promise.resolve();
 
 function normalizeIdentifier(identifier) {
@@ -139,12 +141,14 @@ function accountByPublicId(database, publicId) {
 }
 
 function listMessagingContacts(database) {
-  return database.accounts.map((account) => ({
-    id: account.publicId,
-    name: account.role === "owner" ? (account.profile.businessName || account.profile.name) : account.profile.name,
-    role: account.role,
-    location: account.role === "student" ? account.profile.location || "" : "",
-  })).filter((contact) => contact.role === "owner" || database.accounts.some((account) => account.publicId === contact.id && isCompleteStudentProfile(account.profile)));
+  return database.accounts
+    .filter((account) => account.role === "owner" || isCompleteStudentProfile(account.profile))
+    .map((account) => ({
+      id: account.publicId,
+      name: account.role === "owner" ? account.profile.businessName || account.profile.name : account.profile.name,
+      role: account.role,
+      location: account.role === "student" ? account.profile.location || "" : "",
+    }));
 }
 
 function studentProfileForOwner(database, identifier) {
@@ -193,7 +197,7 @@ async function createMessage(body) {
 }
 
 function credentialHash(password, salt) {
-  return pbkdf2Sync(password, Buffer.from(salt, "hex"), PBKDF2_ITERATIONS, 32, "sha256");
+  return deriveKey(password, Buffer.from(salt, "hex"), PBKDF2_ITERATIONS, 32, "sha256");
 }
 
 function findAccount(database, role, normalizedIdentifier) {
@@ -214,7 +218,7 @@ async function registerAccount(body) {
     normalizedIdentifier,
     publicId: randomBytes(16).toString("hex"),
     salt,
-    passwordHash: credentialHash(body.password, salt).toString("hex"),
+    passwordHash: (await credentialHash(body.password, salt)).toString("hex"),
     profile: body.profile,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -270,7 +274,7 @@ async function authenticateAccount(body) {
     throw Object.assign(new Error("No account found with these details. Create an account to continue."), { status: 404 });
   }
   const expectedHash = Buffer.from(account.passwordHash, "hex");
-  const actualHash = credentialHash(body.password, account.salt);
+  const actualHash = await credentialHash(body.password, account.salt);
   if (expectedHash.length !== actualHash.length || !timingSafeEqual(actualHash, expectedHash)) {
     throw Object.assign(new Error("Email/phone number or password is incorrect."), { status: 401 });
   }
@@ -332,6 +336,7 @@ const server = createServer(async (request, response) => {
       const database = await readDatabase();
       sendJson(response, 200, { contacts: listMessagingContacts(database) });
     } catch (error) {
+      console.error("Could not read message contacts.", error);
       sendJson(response, 500, { error: "Could not load message contacts. Please try again." });
     }
     return;

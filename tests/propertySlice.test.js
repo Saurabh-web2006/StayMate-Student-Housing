@@ -66,3 +66,28 @@ test("property loading rejects a malformed API response", async () => {
     assert.match(store.getState().properties.error, /invalid listing list/i);
   });
 });
+
+test("property creation normalizes form values before sending them", async () => {
+  await withFetch(async (_, options) => {
+    const listing = JSON.parse(options.body);
+    assert.equal(listing.name, "Campus Stay");
+    assert.equal(listing.location, "Patiala");
+    assert.equal(listing.price, 5500);
+    assert.deepEqual(listing.amenities, ["Wi-Fi", "AC"]);
+    return { ok: true, json: async () => ({ ...listing, id: 1 }) };
+  }, async () => {
+    const store = configureStore({ reducer: { properties: propertyReducer } });
+    await store.dispatch(addProperty({
+      ownerId: "owner", name: " Campus Stay ", location: " Patiala ", price: "5500", amenities: " Wi-Fi, , AC ",
+    })).unwrap();
+    assert.equal(store.getState().properties.items.length, 1);
+  });
+});
+
+test("property creation rejects a blank rent before sending a request", async () => {
+  await withFetch(async () => assert.fail('Unexpected property request'), async () => {
+    const store = configureStore({ reducer: { properties: propertyReducer } });
+    const action = await store.dispatch(addProperty({ ownerId: "owner", name: "Stay", location: "Patiala", price: "" }));
+    assert.match(action.error.message, /monthly rent/);
+  });
+});

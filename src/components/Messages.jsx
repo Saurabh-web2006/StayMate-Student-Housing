@@ -47,10 +47,7 @@ function Messages({
   }, [selectedPerson, setActiveChat, onChatOpened]);
 
   useEffect(() => {
-    if (!accountId) {
-      setLoadError("Please sign in again to use messages.");
-      return undefined;
-    }
+    if (!accountId) return undefined;
     let isCurrent = true;
     const refresh = async () => {
       try {
@@ -141,7 +138,8 @@ function Messages({
           </button>
         </header>
 
-        {loadError && <p className="messages-error" role="alert">{loadError}</p>}
+        {!accountId && <p className="messages-error" role="alert">Please sign in again to use messages.</p>}
+        {accountId && loadError && <p className="messages-error" role="alert">{loadError}</p>}
 
         <div className="chat-layout">
           <aside className="conversation-list">

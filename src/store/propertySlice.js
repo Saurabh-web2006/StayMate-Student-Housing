@@ -36,38 +36,44 @@ export const fetchProperties = createAsyncThunk(
   }
 );
 
+function propertyPayload(values) {
+  const name = String(values.name ?? "").trim();
+  const location = String(values.location ?? "").trim();
+  const price = Number(values.price);
+  const rating = Number(values.rating || 0);
+  const reviews = Number(values.reviews || 0);
+  if (!name || !location) throw new Error("Enter a property name and location.");
+  if (!String(values.price ?? "").trim() || !Number.isFinite(price) || price < 0) {
+    throw new Error("Enter a valid monthly rent.");
+  }
+  if (!Number.isFinite(rating) || rating < 0 || rating > 5) {
+    throw new Error("Rating must be between 0 and 5.");
+  }
+  if (!Number.isSafeInteger(reviews) || reviews < 0) {
+    throw new Error("Reviews must be a whole number of zero or more.");
+  }
+  const amenities = Array.isArray(values.amenities)
+    ? values.amenities
+    : String(values.amenities || "").split(",").map((item) => item.trim()).filter(Boolean);
+  return { ...values, name, location, price, rating, reviews, amenities };
+}
+
 export const addProperty = createAsyncThunk("properties/add", async (values) => {
   const ownerId = String(values?.ownerId ?? "").trim();
   if (!ownerId) throw new Error("Cannot add a property without a signed-in owner.");
-
   return request(API_URL, {
     method: "POST",
-    body: JSON.stringify({
-      ...values,
-      ownerId,
-      rating: Number(values.rating || 0),
-      reviews: Number(values.reviews || 0),
-      price: Number(values.price),
-      amenities: Array.isArray(values.amenities)
-        ? values.amenities
-        : String(values.amenities || "").split(",").map((item) => item.trim()).filter(Boolean),
-    }),
+    body: JSON.stringify({ ...propertyPayload(values), ownerId }),
   });
 });
 
-export const updateProperty = createAsyncThunk("properties/update", async ({ id, values }) => request(`${API_URL}/${id}`, {
+export const updateProperty = createAsyncThunk("properties/update", async ({ id, values }) => request(API_URL + "/" + encodeURIComponent(id), {
   method: "PATCH",
-  body: JSON.stringify({
-    ...values,
-    price: Number(values.price),
-    amenities: Array.isArray(values.amenities)
-      ? values.amenities
-      : String(values.amenities || "").split(",").map((item) => item.trim()).filter(Boolean),
-  }),
+  body: JSON.stringify(propertyPayload(values)),
 }));
 
 export const deleteProperty = createAsyncThunk("properties/delete", async (id) => {
-  await request(`${API_URL}/${id}`, { method: "DELETE" });
+  await request(`${API_URL}/${encodeURIComponent(id)}`, { method: "DELETE" });
   return id;
 });
 
