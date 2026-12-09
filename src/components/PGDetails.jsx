@@ -9,6 +9,7 @@ function PGDetails({ pg, onBack, onBook, onContactOwner }) {
   if (!pg) {
     return null;
   }
+  const distance = String(pg.distance || pg.location || "nearby");
 
   return (
     <div className="pg-details-page">
@@ -71,7 +72,7 @@ function PGDetails({ pg, onBack, onBook, onContactOwner }) {
               </p>
 
               <p className="details-distance">
-                {pg.distance}
+                {distance}
               </p>
 
             </div>
@@ -123,7 +124,7 @@ function PGDetails({ pg, onBack, onBook, onContactOwner }) {
 
             <p>
               {pg.name} offers comfortable and convenient
-              accommodation for students. Located {pg.distance.toLowerCase()},
+              accommodation for students. Located {distance.toLowerCase()},
               this PG provides a safe and student-friendly
               environment.
             </p>
@@ -141,7 +142,7 @@ function PGDetails({ pg, onBack, onBook, onContactOwner }) {
 
             <div className="details-amenities">
 
-              {pg.amenities.map((amenity, index) => (
+              {(Array.isArray(pg.amenities) ? pg.amenities : []).map((amenity, index) => (
 
                 <div
                   className="amenity-card"

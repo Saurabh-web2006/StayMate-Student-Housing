@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { getMessagingContacts, getStudentMessages, sendStudentMessage } from "../utils/studentAuth";
-import "../components/Messages.css";
+import { getMessagingContacts, getStudentMessages, sendStudentMessage } from "../../utils/studentAuth";
+import "../../components/Messages.css";
 
 export default function OwnerMessages({ accountId, ownerName }) {
   const [messages, setMessages] = useState([]);

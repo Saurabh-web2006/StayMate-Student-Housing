@@ -4,7 +4,9 @@ import "./StudentBookings.css";
 function StudentBookings({
   userName,
   bookings,
+  loading,
   error,
+  onRetry,
   onHome,
   onFindPGs,
   onRoommates,
@@ -56,9 +58,17 @@ function StudentBookings({
             <strong>{bookings.length}</strong>
           </div>
 
-          {error && <div className="student-bookings-error" role="alert">{error}</div>}
+          {error && (
+            <div className="student-bookings-error" role="alert">
+              {error} <button type="button" onClick={onRetry}>Try again</button>
+            </div>
+          )}
 
-          {bookings.length ? (
+          {loading ? (
+            <section className="student-bookings-empty" role="status">
+              <p>Loading booking requests…</p>
+            </section>
+          ) : bookings.length ? (
             <div className="student-bookings-list">
               {bookings.map((booking) => (
                 <article className="student-booking-card" key={booking.id}>
@@ -83,7 +93,7 @@ function StudentBookings({
                 </article>
               ))}
             </div>
-          ) : (
+          ) : error ? null : (
             <section className="student-bookings-empty">
               <div className="student-bookings-empty-icon">⌂</div>
               <h2>No booking requests yet</h2>

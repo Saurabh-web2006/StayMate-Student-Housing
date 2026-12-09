@@ -102,7 +102,8 @@
 
 
 import { useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 
 import Login from "./components/Login";
 import Signup from "./components/Signup";
@@ -121,12 +122,17 @@ import RoleSelection from "./components/RoleSelection";
 
 // Owner Components
 import OwnerLogin from "./components/OwnerLogin";
-import OwnerDashboard from "./pages/OwnerDashboard";
+import OwnerDashboard from "./pages/owner/OwnerDashboard";
+import OwnerOverview from "./pages/owner/OwnerOverview";
+import OwnerProperties from "./pages/owner/OwnerProperties";
+import OwnerBookings from "./pages/owner/OwnerBookings";
+import OwnerMessages from "./pages/owner/OwnerMessages";
 import AddProperty from "./pages/owner/AddProperty";
 import EditProperty from "./pages/owner/EditProperty";
 
-import { PropertyProvider, useProperties } from "./context/PropertyContext";
-import { BookingProvider, useBookings } from "./context/BookingContext";
+import { useProperties, useBookings } from "./store/hooks";
+import { BOOKINGS_KEY, MIGRATION_ERROR_KEY, loadBookings } from "./store/bookingSlice";
+import { fetchProperties } from "./store/propertySlice";
 import {
   getAccountId,
   authenticateOwner,
@@ -211,6 +217,11 @@ function RouteLoading({ message = "Loading StayMate…" }) {
   );
 }
 
+function StudentRouteGuard({ userProfile }) {
+  const hasStudentIdentity = Boolean(String(userProfile.email || userProfile.phone || "").trim());
+  return hasStudentIdentity ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
 function StudentHomeRoute({ userName, savedPGs, toggleSaved, navCallbacks, persistenceKey, onBook, onContactOwner }) {
   const { properties, loading, error, refreshProperties } = useProperties();
   if (loading) return <RouteLoading message="Finding stays around your campus…" />;
@@ -240,11 +251,21 @@ function FindPGsRoute({ userName, savedPGs, toggleSaved, navCallbacks, initialSe
 function AppRoutes() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { getStudentBookings, createBooking, error: bookingStoreError } = useBookings();
+  const dispatch = useDispatch();
+  const propertyStatus = useSelector((state) => state.properties.status);
+  const bookingStatus = useSelector((state) => state.bookings.status);
+  const {
+    getStudentBookings,
+    createBooking,
+    loading: bookingsLoading,
+    error: bookingStoreError,
+    refreshBookings,
+  } = useBookings();
   const [userProfile, setUserProfile] = useState(readUserProfile);
   const [ownerProfile, setOwnerProfile] = useState(readOwnerProfile);
   const [bookingError, setBookingError] = useState("");
   const accountKey = userProfile.email || userProfile.phone || "guest";
+  const ownerId = ownerProfile.ownerId || ownerProfile.email || ownerProfile.phone;
   const persistenceKey = `staymate:${encodeURIComponent(accountKey)}`;
   const [selectedChatPerson, setSelectedChatPerson] = usePersistentState(`${persistenceKey}:selectedChatPerson`, null);
   const [savedPGs, setSavedPGs] = usePersistentState(`${persistenceKey}:savedPGs`, []);
@@ -252,6 +273,21 @@ function AppRoutes() {
   const bookings = getStudentBookings(accountKey);
   const userName = userProfile.name || "Student";
   const lastStudentPath = readPersistentValue(`${persistenceKey}:lastStudentPath`, "/student");
+
+  useEffect(() => {
+    if (propertyStatus === "idle") dispatch(fetchProperties());
+    if (bookingStatus === "idle") dispatch(loadBookings());
+  }, [bookingStatus, dispatch, propertyStatus]);
+
+  useEffect(() => {
+    const reloadBookings = (event) => {
+      if (event.key === BOOKINGS_KEY || event.key === MIGRATION_ERROR_KEY || event.key === null) {
+        dispatch(loadBookings());
+      }
+    };
+    window.addEventListener("storage", reloadBookings);
+    return () => window.removeEventListener("storage", reloadBookings);
+  }, [dispatch]);
 
   useEffect(() => {
     if (location.pathname.startsWith("/student")) {
@@ -315,6 +351,7 @@ function AppRoutes() {
     const profile = await authenticateStudent(formData.identifier, formData.password);
     localStorage.setItem("staymateUserProfile", JSON.stringify(profile));
     restorePreferences(profile);
+    setBookingError("");
     setUserProfile(profile);
     navigate("/student");
   };
@@ -323,6 +360,7 @@ function AppRoutes() {
     const profile = await registerStudent(formData);
     localStorage.setItem("staymateUserProfile", JSON.stringify(profile));
     restorePreferences(profile);
+    setBookingError("");
     setUserProfile(profile);
     navigate("/student");
   };
@@ -347,7 +385,7 @@ function AppRoutes() {
       : [...current, pg]
   ));
 
-  const requestBooking = (pg) => {
+  const requestBooking = async (pg) => {
     setBookingError("");
     const missingFields = getMissingStudentProfileFields(userProfile);
     if (missingFields.length > 0) {
@@ -356,10 +394,10 @@ function AppRoutes() {
       return;
     }
     try {
-      createBooking(accountKey, userProfile, pg);
+      await createBooking(accountKey, userProfile, pg);
     } catch (error) {
       console.error("Could not create booking request.", error);
-      setBookingError(error.message || "Could not save this booking request.");
+      setBookingError(error.message || String(error) || "Could not save this booking request.");
     }
     navigate("/student/bookings");
   };
@@ -392,6 +430,7 @@ function AppRoutes() {
     onLogout: () => {
       localStorage.removeItem("staymateUserProfile");
       setUserProfile({});
+      setBookingError("");
       navigate("/login");
     },
   };
@@ -407,15 +446,17 @@ function AppRoutes() {
         <Route path="/legal" element={<Legal onBack={() => navigate("/login")} />} />
 
         {/* Student Routes */}
-        <Route path="/student" element={<StudentHomeRoute userName={userName} savedPGs={savedPGs} toggleSaved={toggleSavedPG} navCallbacks={navCallbacks} persistenceKey={persistenceKey} onBook={requestBooking} onContactOwner={contactOwner} />} />
-        <Route path="/student/pgs" element={<FindPGsRoute userName={userName} savedPGs={savedPGs} toggleSaved={toggleSavedPG} navCallbacks={navCallbacks} initialSearch={locationFilter} onSearchChange={setLocationFilter} persistenceKey={persistenceKey} onBook={requestBooking} onContactOwner={contactOwner} />} />
-        <Route path="/student/roommates" element={<Roommates userName={userName} currentAccountId={userProfile.accountId} {...navCallbacks} persistenceKey={persistenceKey} onConnect={(person) => { setSelectedChatPerson(person); navigate("/student/messages"); }} />} />
-        <Route path="/student/saved" element={<Saved userName={userName} {...navCallbacks} savedPGs={savedPGs} onToggleSaved={toggleSavedPG} onBook={requestBooking} onContactOwner={contactOwner} persistenceKey={persistenceKey} />} />
-        <Route path="/student/messages" element={<Messages userName={userName} accountId={userProfile.accountId} {...navCallbacks} selectedPerson={selectedChatPerson} onChatOpened={() => setSelectedChatPerson(null)} persistenceKey={persistenceKey} />} />
-        <Route path="/student/bookings" element={<StudentBookings userName={userName} bookings={bookings} error={bookingError || bookingStoreError} {...navCallbacks} />} />
-        <Route path="/student/notifications" element={<StudentNotifications userName={userName} accountId={userProfile.accountId} userKey={accountKey} bookings={bookings} {...navCallbacks} />} />
-        <Route path="/student/profile" element={<StudentProfile userProfile={userProfile} onSaveProfile={saveUserProfile} userName={userName} bookingNotice={location.state?.bookingRequired && getMissingStudentProfileFields(userProfile).length > 0 ? bookingError : ""} persistenceKey={persistenceKey} {...navCallbacks} />} />
-        <Route path="/student/settings" element={<ComingSoon pageKey="settings" userName={userName} {...navCallbacks} />} />
+        <Route path="/student" element={<StudentRouteGuard userProfile={userProfile} />}>
+          <Route index element={<StudentHomeRoute userName={userName} savedPGs={savedPGs} toggleSaved={toggleSavedPG} navCallbacks={navCallbacks} persistenceKey={persistenceKey} onBook={requestBooking} onContactOwner={contactOwner} />} />
+          <Route path="pgs" element={<FindPGsRoute userName={userName} savedPGs={savedPGs} toggleSaved={toggleSavedPG} navCallbacks={navCallbacks} initialSearch={locationFilter} onSearchChange={setLocationFilter} persistenceKey={persistenceKey} onBook={requestBooking} onContactOwner={contactOwner} />} />
+          <Route path="roommates" element={<Roommates userName={userName} currentAccountId={userProfile.accountId} {...navCallbacks} persistenceKey={persistenceKey} onConnect={(person) => { setSelectedChatPerson(person); navigate("/student/messages"); }} />} />
+          <Route path="saved" element={<Saved userName={userName} {...navCallbacks} savedPGs={savedPGs} onToggleSaved={toggleSavedPG} onBook={requestBooking} onContactOwner={contactOwner} persistenceKey={persistenceKey} />} />
+          <Route path="messages" element={<Messages userName={userName} accountId={userProfile.accountId} {...navCallbacks} selectedPerson={selectedChatPerson} onChatOpened={() => setSelectedChatPerson(null)} persistenceKey={persistenceKey} />} />
+          <Route path="bookings" element={<StudentBookings userName={userName} bookings={bookings} loading={bookingsLoading} error={bookingError || bookingStoreError} onRetry={refreshBookings} {...navCallbacks} />} />
+          <Route path="notifications" element={<StudentNotifications userName={userName} accountId={userProfile.accountId} userKey={accountKey} bookings={bookings} {...navCallbacks} />} />
+          <Route path="profile" element={<StudentProfile userProfile={userProfile} onSaveProfile={saveUserProfile} userName={userName} bookingNotice={location.state?.bookingRequired && getMissingStudentProfileFields(userProfile).length > 0 ? bookingError : ""} persistenceKey={persistenceKey} {...navCallbacks} />} />
+          <Route path="settings" element={<ComingSoon pageKey="settings" userName={userName} {...navCallbacks} />} />
+        </Route>
 
         {/* Owner Portal Routes */}
         <Route
@@ -433,25 +474,30 @@ function AppRoutes() {
         {/* Separate owner pages */}
 
         <Route
-          path="/owner/properties/new"
-          element={<AddProperty />}
-        />
-
-        <Route
-          path="/owner/properties/:id/edit"
-          element={<EditProperty />}
-        />
-
-        {/* Main owner dashboard and other owner sections */}
-
-        <Route
-          path="/owner/*"
+          path="/owner"
           element={
             <OwnerDashboard
-              onLogout={() => navigate("/owner/login")}
+              ownerProfile={ownerProfile}
+              onLogout={() => {
+                localStorage.removeItem("staymateOwnerProfile");
+                setOwnerProfile({});
+                setBookingError("");
+                navigate("/owner/login");
+              }}
             />
           }
-        />
+        >
+          <Route index element={<OwnerOverview ownerId={ownerId} />} />
+          <Route path="properties" element={<OwnerProperties ownerId={ownerId} />} />
+          <Route path="properties/new" element={<AddProperty ownerId={ownerId} />} />
+          <Route path="properties/:id/edit" element={<EditProperty ownerId={ownerId} />} />
+          <Route path="bookings" element={<OwnerBookings ownerId={ownerId} />} />
+          <Route
+            path="messages"
+            element={<OwnerMessages accountId={ownerProfile.accountId} ownerName={ownerProfile.businessName || ownerProfile.name} />}
+          />
+          <Route path="*" element={<Navigate to="/owner" replace />} />
+        </Route>
 
         {/* Catch-all Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -463,11 +509,7 @@ function AppRoutes() {
 function App() {
   return (
     <BrowserRouter>
-      <PropertyProvider>
-        <BookingProvider>
-          <AppRoutes />
-        </BookingProvider>
-      </PropertyProvider>
+      <AppRoutes />
     </BrowserRouter>
   );
 }
