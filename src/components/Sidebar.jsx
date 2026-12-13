@@ -187,19 +187,6 @@ function Sidebar({
 
         
 
-        <button
-          className={`sidebar-item ${
-            activePage === "settings"
-              ? "active"
-              : ""
-          }`}
-          onClick={onSettings}
-          type="button"
-        >
-          <span>⚙</span>
-          <label>Settings</label>
-        </button>
-
       </div>
 
 

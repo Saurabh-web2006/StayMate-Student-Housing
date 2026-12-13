@@ -53,21 +53,6 @@ const PAGE_CONFIG = {
     progress: 40
   },
 
-  settings: {
-    title: "Settings",
-    icon: "⚙️",
-    heading: "Settings",
-    description:
-      "Customize your StayMate experience — from notification preferences to theme and account security.",
-    features: [
-      { icon: "🌙", label: "Theme Options" },
-      { icon: "🔐", label: "Account Security" },
-      { icon: "🌐", label: "Language" },
-      { icon: "📱", label: "Notifications" }
-    ],
-    progress: 35
-  }
-
 };
 
 

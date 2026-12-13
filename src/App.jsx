@@ -323,7 +323,6 @@ function AppRoutes() {
     onMessages: () => navigate("/student/messages"),
     onNotifications: () => navigate("/student/notifications"),
     onProfile: () => navigate("/student/profile"),
-    onSettings: () => navigate("/student/settings"),
     onLogout: () => {
       localStorage.removeItem("staymateUserProfile");
       restorePreferences({});
@@ -353,7 +352,6 @@ function AppRoutes() {
           <Route path="bookings" element={<StudentBookings userName={userName} bookings={bookings} loading={bookingsLoading} error={bookingError || bookingStoreError} onRetry={refreshBookings} {...navCallbacks} />} />
           <Route path="notifications" element={<StudentNotifications userName={userName} accountId={userProfile.accountId} userKey={accountKey} bookings={bookings} {...navCallbacks} />} />
           <Route path="profile" element={<StudentProfile userProfile={userProfile} onSaveProfile={saveUserProfile} userName={userName} bookingNotice={location.state?.bookingRequired && getMissingStudentProfileFields(userProfile).length > 0 ? bookingError : ""} persistenceKey={persistenceKey} {...navCallbacks} />} />
-          <Route path="settings" element={<ComingSoon pageKey="settings" userName={userName} {...navCallbacks} />} />
         </Route>
 
         {/* Owner Portal Routes */}
