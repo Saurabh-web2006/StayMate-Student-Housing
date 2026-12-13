@@ -79,7 +79,7 @@
         "WiFi",
         "Food"
       ],
-      "image": "/src/assets/pg1.jpg",
+      "image": "/images/pg1.jpg",
       "availableRooms": 3,
       "description": "",
       "ownerId": "8168549679",
