@@ -68,105 +68,7 @@ function Roommates({
 
 
 
-  const sampleRoommates = [
 
-    {
-      id: 1,
-      name: "Aarav Sharma",
-      age: 20,
-      college: "Chitkara University",
-      course: "B.Tech CSE",
-      location: "Rajpura",
-      budget: 8000,
-      gender: "Male",
-      lifestyle: "Early Bird",
-      cleanliness: "Very Clean",
-      food: "Vegetarian",
-      compatibility: 94,
-      avatar: roommate1
-    },
-
-    {
-      id: 2,
-      name: "Rohan Mehta",
-      age: 19,
-      college: "Chitkara University",
-      course: "B.Tech AIML",
-      location: "Rajpura",
-      budget: 9000,
-      gender: "Male",
-      lifestyle: "Night Owl",
-      cleanliness: "Clean",
-      food: "Vegetarian",
-      compatibility: 89,
-      avatar: roommate2
-    },
-
-    {
-      id: 3,
-      name: "Ananya Gupta",
-      age: 20,
-      college: "Chitkara University",
-      course: "BBA",
-      location: "Rajpura",
-      budget: 10000,
-      gender: "Female",
-      lifestyle: "Early Bird",
-      cleanliness: "Very Clean",
-      food: "Vegetarian",
-      compatibility: 87,
-      avatar: roommate3
-    },
-
-    {
-      id: 4,
-      name: "Kabir Singh",
-      age: 21,
-      college: "Chitkara University",
-      course: "B.Tech CSE",
-      location: "Rajpura",
-      budget: 7500,
-      gender: "Male",
-      lifestyle: "Night Owl",
-      cleanliness: "Clean",
-      food: "Non-Vegetarian",
-      compatibility: 82,
-      avatar: roommate4
-    },
-
-    {
-      id: 5,
-      name: "Mehak Arora",
-      age: 19,
-      college: "Chitkara University",
-      course: "BCA",
-      location: "Rajpura",
-      budget: 8500,
-      gender: "Female",
-      lifestyle: "Early Bird",
-      cleanliness: "Clean",
-      food: "Vegetarian",
-      compatibility: 80,
-      avatar: roommate5
-    },
-
-    {
-      id: 6,
-      name: "Arjun Verma",
-      age: 20,
-      college: "Chitkara University",
-      course: "B.Tech ECE",
-      location: "Rajpura",
-      budget: 7000,
-      gender: "Male",
-      lifestyle: "Flexible",
-      cleanliness: "Clean",
-      food: "Non-Vegetarian",
-      compatibility: 76,
-      avatar: roommate6
-    }
-
-  ];
 
   const avatars = [roommate1, roommate2, roommate3, roommate4, roommate5, roommate6];
   const registeredRoommates = studentProfiles
@@ -177,7 +79,7 @@ function Roommates({
     avatar: avatars[index % avatars.length],
     budget: Number(profile.budget) || 0,
   }));
-  const roommates = [...sampleRoommates, ...registeredRoommates];
+  const roommates = registeredRoommates;
 
 
 
