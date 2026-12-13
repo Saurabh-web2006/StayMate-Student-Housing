@@ -7,8 +7,8 @@ import { promisify } from "node:util";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DATA_FILE = process.env.STAYMATE_ACCOUNT_DATA_FILE || resolve(ROOT, "data", "accounts.json");
-const PORT = Number(process.env.ACCOUNTS_PORT || 3002);
-const HOST = "127.0.0.1";
+const PORT = Number(process.env.PORT || 3002);
+const HOST = "0.0.0.0";
 const ACCOUNT_ROLES = new Set(["student", "owner"]);
 const PBKDF2_ITERATIONS = 150000;
 const MAX_REQUEST_BYTES = 65536;
@@ -294,7 +294,13 @@ async function updateAccountProfile(body) {
 }
 
 function allowedOrigin(origin) {
-  return !origin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+  const allowedOrigins = [
+    "https://staymate-student-housing02.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+  ];
+
+  return !origin || allowedOrigins.includes(origin);
 }
 
 const server = createServer(async (request, response) => {
