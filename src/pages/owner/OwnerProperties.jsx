@@ -10,6 +10,12 @@ export default function OwnerProperties({ ownerId }) {
   const navigate = useNavigate();
   const ownedProperties = getOwnedProperties(properties, ownerId);
 
+  console.log("OWNER CHECK:", {
+  ownerId,
+  propertyCount: properties.length,
+  propertyOwnerIds: properties.map((property) => property.ownerId),
+});
+
   const remove = async (property) => {
     if (!window.confirm(`Delete “${property.name || "this property"}”?`)) return;
     setActionError("");
