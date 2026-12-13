@@ -11,7 +11,7 @@ import roommate3 from "../assets/roommate3.jpg";
 import roommate4 from "../assets/roommate4.jpg";
 import rajpuraImg from "../../pictures/rajpura.jpg";
 import patialaImg from "../../pictures/patiala.jpg";
-import zirakpurImg from "../../pictures/zirakpur.jpg";
+import zirakpurImg from "../../pictures/Zirakpur.jpg";
  
 function Home({
   userName = "Sanyam",
