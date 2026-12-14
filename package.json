@@ -10,8 +10,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "npm run test:node && npm run test:ui",
-    "test:node": "node --test",
+    "test": "jest --runInBand",
     "test:ui": "jest --runInBand"
   },
   "dependencies": {

@@ -49,6 +49,12 @@ npm run build
 npm run preview
 ```
 
-`npm test` runs Redux/API tests with Node's test runner and UI tests with Jest and React Testing Library.
+`npm test` runs the project tests with Jest and React Testing Library:
+
+- `tests/Signup.jest.test.jsx` checks that an empty signup form shows required field messages.
+- `tests/FindPGs.jest.test.jsx` is an integration test: it types a location into the real search form and checks the filtered listings.
+- `tests/listingRules.jest.test.jsx` contains unit tests for listing search, budget filtering, and owner listing access.
+
+The signup and PG search tests use React Testing Library to interact with the app as a student would.
 
 The account API is local-file based, so deploying only the frontend will not provide working account or property services. A hosted deployment needs a separately deployed backend and persistent database.
