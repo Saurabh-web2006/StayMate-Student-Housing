@@ -2,7 +2,7 @@
   "properties": [
     {
       "id": "1",
-      "ownerId": "owner-1",
+      "ownerId": "samer@gmail.com",
       "name": "Royal Student PG",
       "location": "Rajpura, Punjab",
       "distance": "1.2 km from campus",
@@ -17,7 +17,7 @@
         "AC",
         "Laundry"
       ],
-      "image": "/src/assets/pg1.jpg",
+      "image": "/images/pg1.jpg",
       "availableRooms": 4,
       "status": "Active",
       "verified": true,
@@ -25,7 +25,7 @@
     },
     {
       "id": "2",
-      "ownerId": "owner-1",
+      "ownerId": "samer@gmail.com",
       "name": "Green View Homes",
       "location": "Rajpura, Punjab",
       "distance": "1.5 km from campus",
@@ -39,7 +39,7 @@
         "Food",
         "Power Backup"
       ],
-      "image": "/src/assets/pg2.jpg",
+      "image": "/images/pg2.jpg",
       "availableRooms": 2,
       "status": "Active",
       "verified": true,
@@ -47,7 +47,7 @@
     },
     {
       "id": "3",
-      "ownerId": "owner-1",
+      "ownerId": "samer@gmail.com",
       "name": "Student Hub Co-Living",
       "location": "Rajpura, Punjab",
       "distance": "2 km from campus",
@@ -62,7 +62,7 @@
         "Fitness Area",
         "Mess"
       ],
-      "image": "/src/assets/pg3.jpg",
+      "image": "/images/pg3.jpg",
       "availableRooms": 5,
       "status": "Active",
       "verified": true,
@@ -79,10 +79,10 @@
         "WiFi",
         "Food"
       ],
-      "image": "/src/assets/pg1.jpg",
+      "image": "/images/pg1.jpg",
       "availableRooms": 3,
       "description": "",
-      "ownerId": "8168549679",
+      "ownerId": "samer@gmail.com",
       "rating": 0,
       "reviews": 0,
       "verified": false,
@@ -99,10 +99,10 @@
         "WiFi",
         "Food"
       ],
-      "image": "/src/assets/pg1.jpg",
+      "image": "/images/pg1.jpg",
       "availableRooms": 3,
       "description": "",
-      "ownerId": "8168549679",
+      "ownerId": "samer@gmail.com",
       "rating": 0,
       "reviews": 0,
       "verified": false,

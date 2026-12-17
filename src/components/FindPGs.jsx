@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import "./FindPGs.css";
 
 import PGDetails from "./PGDetails";
 import Sidebar from "./Sidebar";
 import { usePersistentState } from "../utils/usePersistentState";
-
+import { filterAndSortProperties } from "../utils/propertyFilters";
 
 
 function FindPGs({
@@ -32,66 +32,34 @@ function FindPGs({
   const [budget, setBudget] = usePersistentState(`${persistenceKey}:findPGs:budget`, "Any Budget");
   const [roomType, setRoomType] = usePersistentState(`${persistenceKey}:findPGs:roomType`, "Any Room");
   const [pgType, setPgType] = usePersistentState(`${persistenceKey}:findPGs:pgType`, "All");
+  const [sortBy, setSortBy] = usePersistentState(`${persistenceKey}:findPGs:sort`, "recommended");
   const [selectedPG, setSelectedPG] = usePersistentState(`${persistenceKey}:findPGs:selectedPG`, null);
+  const [searchInput, setSearchInput] = useState(initialSearch || search);
+  const appliedSearch = initialSearch || search;
 
-  useEffect(() => {
-    if (initialSearch) setSearch(initialSearch);
-  }, [initialSearch, setSearch]);
-
-
-
-// PG DATA 
-
-  const pgData = listings;
-
-
-  //Filtering Logic
-
-  const filteredPGs = pgData.filter((pg) => {
-
-    const matchesSearch =
-      pg.name
-        .toLowerCase()
-        .includes(search.toLowerCase()) ||
-
-      pg.location
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-
-    const matchesBudget =
-      budget === "Any Budget" ||
-
-      (budget === "Under ₹8,000" &&
-        pg.price < 8000) ||
-
-      (budget === "₹8,000 - ₹10,000" &&
-        pg.price >= 8000 &&
-        pg.price <= 10000) ||
-
-      (budget === "Above ₹10,000" &&
-        pg.price > 10000);
-
-
-    const matchesRoom =
-      roomType === "Any Room" ||
-      pg.room === roomType;
-
-
-    const matchesPGType =
-      pgType === "All" ||
-      pg.type === pgType;
-
-
-    return (
-      matchesSearch &&
-      matchesBudget &&
-      matchesRoom &&
-      matchesPGType
-    );
-
+  const filteredPGs = filterAndSortProperties(listings, {
+    search: appliedSearch,
+    budget,
+    roomType,
+    pgType,
+    sortBy,
   });
-
+  const clearFilters = () => {
+    setBudget("Any Budget");
+    setRoomType("Any Room");
+    setPgType("All");
+    setSortBy("recommended");
+    setSearch("");
+    setSearchInput("");
+    onSearchChange?.("");
+  };
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const nextSearch = searchInput.trim();
+    setSearch(nextSearch);
+    setSearchInput(nextSearch);
+    onSearchChange?.(nextSearch);
+  };
 
   //PG Details
 
@@ -187,7 +155,7 @@ function FindPGs({
 
         </section>
 
-        <section className="find-pg-search">
+        <form className="find-pg-search" onSubmit={submitSearch}>
 
           <div className="find-pg-search-input">
 
@@ -198,21 +166,18 @@ function FindPGs({
             <input
               type="text"
               placeholder="Search by PG name or location..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                onSearchChange?.(e.target.value);
-              }}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
             />
 
           </div>
 
 
-          <button className="find-pg-search-button">
+          <button className="find-pg-search-button" type="submit">
             Search
           </button>
 
-        </section>
+        </form>
 
         <section className="filters-panel">
 
@@ -224,6 +189,7 @@ function FindPGs({
             </label>
 
             <select
+              aria-label="Budget"
               value={budget}
               onChange={(e) =>
                 setBudget(e.target.value)
@@ -258,6 +224,7 @@ function FindPGs({
             </label>
 
             <select
+              aria-label="Room Type"
               value={roomType}
               onChange={(e) =>
                 setRoomType(e.target.value)
@@ -292,6 +259,7 @@ function FindPGs({
             </label>
 
             <select
+              aria-label="PG Type"
               value={pgType}
               onChange={(e) =>
                 setPgType(e.target.value)
@@ -322,17 +290,8 @@ function FindPGs({
           <button
             className="clear-filters"
 
-            onClick={() => {
-
-              setBudget("Any Budget");
-
-              setRoomType("Any Room");
-
-              setPgType("All");
-
-              setSearch("");
-
-            }}
+            onClick={clearFilters}
+            type="button"
           >
             Clear Filters
           </button>
@@ -357,23 +316,20 @@ function FindPGs({
             </div>
 
 
-            <select className="sort-select">
+            <select
+              className="sort-select"
+              aria-label="Sort properties"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+            >
 
-              <option>
-                Sort: Recommended
-              </option>
+              <option value="recommended">Sort: Recommended</option>
 
-              <option>
-                Highest Rated
-              </option>
+              <option value="highest-rated">Highest Rated</option>
 
-              <option>
-                Price: Low to High
-              </option>
+              <option value="price-low-high">Price: Low to High</option>
 
-              <option>
-                Price: High to Low
-              </option>
+              <option value="price-high-low">Price: High to Low</option>
 
             </select>
 
@@ -459,7 +415,7 @@ function FindPGs({
 
                     <div className="amenities">
 
-                      {pg.amenities.map(
+                      {(Array.isArray(pg.amenities) ? pg.amenities : []).map(
                         (amenity, index) => (
 
                           <span key={index}>
@@ -522,16 +478,9 @@ function FindPGs({
               </p>
 
               <button
+                type="button"
                 onClick={() => {
-
-                  setBudget("Any Budget");
-
-                  setRoomType("Any Room");
-
-                  setPgType("All");
-
-                  setSearch("");
-
+                  clearFilters();
                 }}
               >
                 Clear Filters
