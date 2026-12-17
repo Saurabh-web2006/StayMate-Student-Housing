@@ -31,7 +31,7 @@ export default function OwnerBookings({ ownerId }) {
     setActionError("");
     setUpdatingId(String(booking.id));
     try {
-      await updateBookingStatus(booking.id, status);
+      await updateBookingStatus(booking.id, status, ownerId);
     } catch (updateError) {
       setActionError(updateError.message || "Could not update this booking request.");
     } finally {
@@ -41,7 +41,7 @@ export default function OwnerBookings({ ownerId }) {
 
   const retry = () => {
     refreshProperties();
-    refreshBookings();
+    refreshBookings({ ownerId });
   };
 
   return (

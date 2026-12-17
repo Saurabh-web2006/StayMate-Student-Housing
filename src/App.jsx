@@ -28,7 +28,7 @@ import AddProperty from "./pages/owner/AddProperty";
 import EditProperty from "./pages/owner/EditProperty";
 
 import { useProperties, useBookings } from "./store/hooks";
-import { BOOKINGS_KEY, MIGRATION_ERROR_KEY, loadBookings } from "./store/bookingSlice";
+import { loadBookings } from "./store/bookingSlice";
 import { fetchProperties } from "./store/propertySlice";
 import {
   getAccountId,
@@ -151,6 +151,7 @@ function AppRoutes() {
   const dispatch = useDispatch();
   const propertyStatus = useSelector((state) => state.properties.status);
   const bookingStatus = useSelector((state) => state.bookings.status);
+  const bookingScopeKey = useSelector((state) => state.bookings.scopeKey);
   const {
     getStudentBookings,
     createBooking,
@@ -163,6 +164,15 @@ function AppRoutes() {
   const [bookingError, setBookingError] = useState("");
   const accountKey = userProfile.email || userProfile.phone || "guest";
   const ownerId = ownerProfile.ownerId || ownerProfile.email || ownerProfile.phone;
+  const isOwnerRoute = location.pathname.startsWith("/owner");
+  const bookingScope = isOwnerRoute
+    ? (ownerId ? { ownerId } : null)
+    : (accountKey !== "guest" ? { studentId: accountKey } : null);
+  const targetBookingScopeKey = bookingScope?.studentId
+    ? `student:${String(bookingScope.studentId).trim().toLowerCase()}`
+    : bookingScope?.ownerId
+      ? `owner:${String(bookingScope.ownerId).trim().toLowerCase()}`
+      : "";
   const persistenceKey = `staymate:${encodeURIComponent(accountKey)}`;
   const [selectedChatPerson, setSelectedChatPerson] = usePersistentState(`${persistenceKey}:selectedChatPerson`, null);
   const [savedPGs, setSavedPGs] = usePersistentState(`${persistenceKey}:savedPGs`, []);
@@ -173,18 +183,14 @@ function AppRoutes() {
 
   useEffect(() => {
     if (propertyStatus === "idle") dispatch(fetchProperties());
-    if (bookingStatus === "idle") dispatch(loadBookings());
-  }, [bookingStatus, dispatch, propertyStatus]);
-
-  useEffect(() => {
-    const reloadBookings = (event) => {
-      if (event.key === BOOKINGS_KEY || event.key === MIGRATION_ERROR_KEY || event.key === null) {
-        dispatch(loadBookings());
-      }
-    };
-    window.addEventListener("storage", reloadBookings);
-    return () => window.removeEventListener("storage", reloadBookings);
-  }, [dispatch]);
+    if (
+      bookingScope
+      && bookingStatus !== "loading"
+      && bookingScopeKey !== targetBookingScopeKey
+    ) {
+      dispatch(loadBookings(bookingScope));
+    }
+  }, [bookingScopeKey, bookingStatus, dispatch, location.pathname, ownerId, accountKey, propertyStatus, targetBookingScopeKey]);
 
   useEffect(() => {
     if (location.pathname.startsWith("/student")) {
@@ -306,6 +312,10 @@ function AppRoutes() {
     navigate("/student/messages");
   };
 
+  const retryBookings = () => {
+    if (bookingScope) refreshBookings(bookingScope);
+  };
+
   const navCallbacks = {
     onHome: () => navigate("/student"),
     onFindPGs: (query) => {
@@ -349,7 +359,7 @@ function AppRoutes() {
           <Route path="roommates" element={<Roommates userName={userName} currentAccountId={userProfile.accountId} {...navCallbacks} persistenceKey={persistenceKey} onConnect={(person) => { setSelectedChatPerson(person); navigate("/student/messages"); }} />} />
           <Route path="saved" element={<Saved userName={userName} {...navCallbacks} savedPGs={savedPGs} onToggleSaved={toggleSavedPG} onBook={requestBooking} onContactOwner={contactOwner} persistenceKey={persistenceKey} />} />
           <Route path="messages" element={<Messages userName={userName} accountId={userProfile.accountId} {...navCallbacks} selectedPerson={selectedChatPerson} onChatOpened={() => setSelectedChatPerson(null)} persistenceKey={persistenceKey} />} />
-          <Route path="bookings" element={<StudentBookings userName={userName} bookings={bookings} loading={bookingsLoading} error={bookingError || bookingStoreError} onRetry={refreshBookings} {...navCallbacks} />} />
+          <Route path="bookings" element={<StudentBookings userName={userName} bookings={bookings} loading={bookingsLoading} error={bookingError || bookingStoreError} onRetry={retryBookings} {...navCallbacks} />} />
           <Route path="notifications" element={<StudentNotifications userName={userName} accountId={userProfile.accountId} userKey={accountKey} bookings={bookings} {...navCallbacks} />} />
           <Route path="profile" element={<StudentProfile userProfile={userProfile} onSaveProfile={saveUserProfile} userName={userName} bookingNotice={location.state?.bookingRequired && getMissingStudentProfileFields(userProfile).length > 0 ? bookingError : ""} persistenceKey={persistenceKey} {...navCallbacks} />} />
         </Route>

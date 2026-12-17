@@ -3,6 +3,7 @@ import hmac
 import os
 import re
 import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -354,3 +355,169 @@ def send_message(body: dict):
             )
             row = cursor.fetchone()
     return {"id": row[0], "senderId": row[1], "recipientId": row[2], "text": row[3], "sentAt": row[4].isoformat()}
+
+
+def account_exists(cursor, role, identifier):
+    cursor.execute(
+        "select 1 from public.accounts where role = %s and normalized_identifier = %s",
+        (role, normalize_identifier(identifier)),
+    )
+    return cursor.fetchone() is not None
+
+
+def booking_record(booking):
+    return (
+        str(booking["id"]),
+        normalize_identifier(str(booking["studentId"])),
+        str(booking["propertyId"]),
+        booking.get("status", "pending"),
+        Jsonb(booking),
+    )
+
+
+@app.get("/api/bookings")
+def list_bookings(studentId: str | None = None, ownerId: str | None = None):
+    if studentId:
+        normalized_student = normalize_identifier(studentId)
+        with connect_to_database() as connection:
+            with connection.cursor() as cursor:
+                if not account_exists(cursor, "student", studentId):
+                    raise HTTPException(status_code=404, detail="Student account was not found.")
+                cursor.execute(
+                    "select booking from public.bookings where student_id = %s order by created_at desc",
+                    (normalized_student,),
+                )
+                return {"bookings": [row[0] for row in cursor.fetchall()]}
+
+    if ownerId:
+        normalized_owner = normalize_identifier(ownerId)
+        with connect_to_database() as connection:
+            with connection.cursor() as cursor:
+                if not account_exists(cursor, "owner", ownerId):
+                    raise HTTPException(status_code=404, detail="Owner account was not found.")
+                cursor.execute(
+                    """select b.booking from public.bookings b
+                    join public.properties p on p.id = b.property_id
+                    where lower(p.listing->>'ownerId') = %s
+                       or regexp_replace(p.listing->>'ownerId', '\\D', '', 'g') = %s
+                    order by b.created_at desc""",
+                    (normalized_owner, normalized_owner),
+                )
+                return {"bookings": [row[0] for row in cursor.fetchall()]}
+
+    raise HTTPException(status_code=400, detail="Provide a signed-in student or owner identifier.")
+
+
+@app.post("/api/bookings/migrate")
+def migrate_bookings(body: dict):
+    student_id = body.get("studentId")
+    bookings = body.get("bookings")
+    if not isinstance(student_id, str) or not student_id.strip() or not isinstance(bookings, list):
+        raise HTTPException(status_code=400, detail="Student id and a booking list are required.")
+
+    imported = 0
+    with connect_to_database() as connection:
+        with connection.cursor() as cursor:
+            if not account_exists(cursor, "student", student_id):
+                raise HTTPException(status_code=404, detail="Student account was not found.")
+            for booking in bookings:
+                if (
+                    not isinstance(booking, dict)
+                    or not booking.get("id")
+                    or not booking.get("propertyId")
+                    or normalize_identifier(str(booking.get("studentId", ""))) != normalize_identifier(student_id)
+                ):
+                    continue
+                values = booking_record(booking)
+                cursor.execute(
+                    """insert into public.bookings (id, student_id, property_id, status, booking)
+                    values (%s, %s, %s, %s, %s) on conflict (id) do nothing""",
+                    values,
+                )
+                imported += cursor.rowcount
+    return {"imported": imported}
+
+
+@app.post("/api/bookings")
+def create_booking(body: dict):
+    student_id = body.get("studentId")
+    student_profile = body.get("studentProfile")
+    property_data = body.get("property")
+    if not isinstance(student_id, str) or not student_id.strip():
+        raise HTTPException(status_code=400, detail="Sign in before requesting a booking.")
+    if not isinstance(student_profile, dict) or not isinstance(property_data, dict) or not property_data.get("id"):
+        raise HTTPException(status_code=400, detail="Student and property details are required.")
+
+    normalized_student = normalize_identifier(student_id)
+    property_id = str(property_data["id"])
+    with connect_to_database() as connection:
+        with connection.cursor() as cursor:
+            if not account_exists(cursor, "student", student_id):
+                raise HTTPException(status_code=404, detail="Student account was not found.")
+            cursor.execute(
+                "select booking from public.bookings where student_id = %s and property_id = %s and status = 'pending'",
+                (normalized_student, property_id),
+            )
+            existing = cursor.fetchone()
+            if existing:
+                return {"booking": existing[0], "alreadyRequested": True}
+
+            booking = {
+                "id": secrets.token_hex(12),
+                "propertyId": property_id,
+                "name": property_data.get("name") or "Property",
+                "location": property_data.get("location") or "",
+                "image": property_data.get("image") or "",
+                "price": float(property_data.get("price") or 0),
+                "type": property_data.get("type") or "",
+                "room": property_data.get("room") or "",
+                "studentId": normalized_student,
+                "studentName": student_profile.get("name") or "Student",
+                "studentProfile": {
+                    field: student_profile.get(field, "")
+                    for field in ["name", "age", "gender", "college", "course", "location", "food", "lifestyle", "cleanliness", "budget"]
+                },
+                "requestedAt": datetime.now(timezone.utc).isoformat(),
+                "status": "pending",
+            }
+            cursor.execute(
+                """insert into public.bookings (id, student_id, property_id, status, booking)
+                values (%s, %s, %s, %s, %s) returning booking""",
+                booking_record(booking),
+            )
+            return {"booking": cursor.fetchone()[0], "alreadyRequested": False}
+
+
+@app.patch("/api/bookings/{booking_id}")
+def update_booking(booking_id: str, body: dict):
+    status = body.get("status")
+    owner_id = body.get("ownerId")
+    if status not in {"pending", "accepted", "declined"}:
+        raise HTTPException(status_code=400, detail="Choose a valid booking status.")
+    if not isinstance(owner_id, str) or not owner_id.strip():
+        raise HTTPException(status_code=400, detail="Owner id is required.")
+
+    normalized_owner = normalize_identifier(owner_id)
+    with connect_to_database() as connection:
+        with connection.cursor() as cursor:
+            if not account_exists(cursor, "owner", owner_id):
+                raise HTTPException(status_code=404, detail="Owner account was not found.")
+            cursor.execute(
+                """select b.booking, p.listing from public.bookings b
+                join public.properties p on p.id = b.property_id where b.id = %s""",
+                (booking_id,),
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Booking request was not found.")
+            property_owner = normalize_identifier(str(row[1].get("ownerId", "")))
+            if property_owner != normalized_owner:
+                raise HTTPException(status_code=403, detail="This booking belongs to another owner's property.")
+
+            booking = {**row[0], "status": status, "statusUpdatedAt": datetime.now(timezone.utc).isoformat()}
+            cursor.execute(
+                """update public.bookings set status = %s, booking = %s, status_updated_at = now()
+                where id = %s returning booking""",
+                (status, Jsonb(booking), booking_id),
+            )
+            return cursor.fetchone()[0]

@@ -59,7 +59,7 @@ export function useBookings() {
   const error = useSelector((state) => state.bookings.error);
 
   const refreshBookings = useCallback(
-    () => dispatch(loadBookings()),
+    (scope = {}) => dispatch(loadBookings(scope)),
     [dispatch]
   );
   const getStudentBookings = useCallback((studentId) => {
@@ -77,7 +77,7 @@ export function useBookings() {
     [dispatch]
   );
   const updateBookingStatus = useCallback(
-    (bookingId, status) => dispatch(updateBookingStatusAction({ bookingId, status })).unwrap(),
+    (bookingId, status, ownerId) => dispatch(updateBookingStatusAction({ bookingId, status, ownerId })).unwrap(),
     [dispatch]
   );
 
