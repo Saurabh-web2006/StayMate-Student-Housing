@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useProperties } from "../../store/hooks";
+import { useProperties } from "../store/hooks";
 import { getOwnedProperties, getPropertyStatusLabel, isPropertyAvailable } from "./ownerUtils";
-import "./OwnerPages.css";
+import "./owner/OwnerPages.css";
 
 export default function OwnerProperties({ ownerId }) {
   const { properties, loading, error, deleteProperty, refreshProperties } = useProperties();

@@ -29,5 +29,9 @@ dist/
 .env.local
 /data/accounts.json
 /data/accounts.json.tmp
+backend/.venv/
+backend/__pycache__/
+backend/.env
+*.py[cod]
 .DS_Store
 npm-debug.log*

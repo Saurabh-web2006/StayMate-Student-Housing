@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { useBookings, useProperties } from "../../store/hooks";
+import { useBookings, useProperties } from "../store/hooks";
 import { getOwnedProperties, isPropertyAvailable } from "./ownerUtils";
-import "./OwnerPages.css";
+import "./owner/OwnerPages.css";
 
 export default function OwnerOverview({ ownerId }) {
   const {

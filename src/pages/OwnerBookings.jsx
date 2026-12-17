@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useBookings, useProperties } from "../../store/hooks";
+import { useBookings, useProperties } from "../store/hooks";
 import { getOwnedProperties } from "./ownerUtils";
-import "./OwnerPages.css";
+import "./owner/OwnerPages.css";
 
 function formatRequestedDate(value) {
   const date = new Date(value);

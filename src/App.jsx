@@ -20,10 +20,10 @@ import RoleSelection from "./components/RoleSelection";
 // Owner Components
 import OwnerLogin from "./components/OwnerLogin";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
-import OwnerOverview from "./pages/owner/OwnerOverview";
-import OwnerProperties from "./pages/owner/OwnerProperties";
-import OwnerBookings from "./pages/owner/OwnerBookings";
-import OwnerMessages from "./pages/owner/OwnerMessages";
+import OwnerOverview from "./pages/OwnerOverview";
+import OwnerProperties from "./pages/OwnerProperties";
+import OwnerBookings from "./pages/OwnerBookings";
+import OwnerMessages from "./pages/OwnerMessages";
 import AddProperty from "./pages/owner/AddProperty";
 import EditProperty from "./pages/owner/EditProperty";
 
